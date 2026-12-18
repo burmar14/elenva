@@ -72,8 +72,8 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('elenva.'+k))??d}catch{return d}},set:(k,v)=>localStorage.setItem('elenva.'+k,JSON.stringify(v))};
 let cfg=store.get('cfg',{sample:true,units:'mi',goals:{steps:8000,dist:3.1,cal:300},name:'Me'});
-let reminders=store.get('rem',[]), workouts=store.get('work',[]), readings=store.get('readings',[]);
-const save=()=>{store.set('cfg',cfg);store.set('rem',reminders);store.set('work',workouts);store.set('readings',readings)};
+let reminders=store.get('rem',[]), workouts=store.get('work',[]), readings=store.get('readings',[]), journal=store.get('journal',{});
+const save=()=>{store.set('cfg',cfg);store.set('rem',reminders);store.set('work',workouts);store.set('readings',readings);store.set('journal',journal)};
 let tab='summary', range='Day';
 const ring={on:false,device:null,battery:null,hrChar:null,log:[],services:[]};
 
@@ -96,18 +96,19 @@ function series(k,r){
   if(cfg.sample){v=m.base+(rnd(i+k.length*13+n)-.5)*m.amp; if(k==='steps'&&r==='Day')v=i<7?0:v/13}
   else{const d=new Date();if(r==='Day')d.setHours(i,0,0,0);else{d.setHours(0,0,0,0);d.setDate(d.getDate()-(n-1-i))}
    const end=+d+(r==='Day'?36e5:864e5);const x=readings.filter(p=>p.k===k&&p.t>=+d&&p.t<end);
-   if(x.length)v=x.reduce((a,p)=>a+p.v,0)/x.length}
+   if(x.length)v=x.reduce((a,p)=>a+p.v,0)/x.length;
+   if(r!=='Day')v=journal[dayKey(n-1-i)]?.[k]??v}
   return {l:lab(i),v:v==null?null:+v.toFixed(m.dp)}
  });
 }
 const have=a=>a.filter(p=>p.v!=null);
-const latest=k=>{const a=have(series(k,'Day'));return a.length?a[a.length-1].v:null};
+const latest=k=>{const a=have(series(k,'Day'));return a.length?a[a.length-1].v:cfg.sample?null:journal[dayKey()]?.[k]??null};
 const fmt=v=>v==null?'--':v.toLocaleString('en-US');
 function today(){
  if(cfg.sample)return{steps:5842,dist:cfg.units==='mi'?2.6:4.2,cal:214,score:82};
  const start=new Date().setHours(0,0,0,0), w=workouts.filter(x=>x.t>=start);
  const mi=w.reduce((a,x)=>a+x.mi,0);
- return{steps:null,dist:w.length?+(cfg.units==='mi'?mi:mi*1.609).toFixed(2):null,cal:null,score:null};
+ return{steps:null,dist:w.length?+(cfg.units==='mi'?mi:mi*1.609).toFixed(2):null,cal:null,score:analyze().score};
 }
 const STAGES=[['Deep','deep',84],['REM','rem',102],['Light','light',231],['Awake','awake',21]];
 const hm=m=>`${Math.floor(m/60)}h ${m%60}m`;
@@ -163,8 +164,8 @@ const date=()=>new Date().toLocaleDateString('en-US',{weekday:'long',month:'long
 const screens={
  summary(){const s=today().score;return head('Summary',date())+battery()+
   `<button class="card" data-a="tab" data-k="fitness"><div class="label"><span>Activity</span><span>›</span></div><div class="rings" style="margin-top:10px">${rings(140)}${ringStats()}</div></button>
-  <div class="card"><div class="label"><span>Recovery</span><span>${s==null?'No record':'Good'}</span></div><div class="big">${fmt(s)}<small>/100</small></div><div class="bar"><b style="width:${s||0}%"></b></div>
-  <p class="dim" style="margin-top:8px">${s==null?'Wear your ring while you sleep to see recovery.':'You slept well. A normal training day should feel fine.'}</p></div>
+  <div class="card"><div class="label"><span>Recovery</span><span>${s==null?'No record':s>=75?'Good':s>=55?'Fair':'Low'}</span></div><div class="big">${fmt(s)}<small>/100</small></div><div class="bar"><b style="width:${s||0}%"></b></div>
+  <p class="dim" style="margin-top:8px">${s==null?'Do a daily check-in under Insights to see recovery.':cfg.sample?'You slept well. A normal training day should feel fine.':analyze().plan}</p></div>
   <button class="card" data-a="detail" data-k="hr"><div class="label"><span>Heart rate</span><span>Today ›</span></div><div class="big">${fmt(latest('hr'))}<small>bpm</small></div>${chart('hr','Day',90)}</button>
   <button class="btn" data-a="measure" style="margin-bottom:12px">Measure heart rate</button>
   <div class="grid">${['spo2','temp','hrv','stress'].map(tile).join('')}</div>
@@ -190,7 +191,7 @@ const screens={
   <p class="dim" style="margin:0 4px">These only alert while Elenva is open on your screen. For calls, messages and ring alarms, keep using the old app for now.</p>`},
  me(){return head('Me','SETTINGS')+
   `<div class="card"><div class="label"><span>My ring</span><span>${ring.on?'Connected':'Not connected'}</span></div><div class="big" style="font-size:24px">${esc(ring.device?.name||'ELENVA-G1')}</div>
-  <div class="dim">Battery: ${ring.battery!=null?ring.battery+'%':'--'}</div><div class="fields" style="margin-top:12px"><button class="btn" data-a="connect">Connect ring</button><button class="btn ghost" data-a="check">Ring check</button></div></div>
+  <div class="dim">Battery: ${ring.battery!=null?ring.battery+'%':'--'}</div><div class="fields" style="margin-top:12px"><button class="btn" data-a="${ring.on?'disconnect':'connect'}">${ring.on?'Disconnect before closing Bluefy':'Connect ring'}</button><button class="btn ghost" data-a="check">Ring check</button></div></div>
   <div class="card"><label class="row"><span>Show sample data</span><input type="checkbox" class="switch" id="sampleBox" ${cfg.sample?'checked':''}></label>
   <label class="row"><span>Distance</span><select id="unitBox" style="width:auto"><option value="mi" ${cfg.units==='mi'?'selected':''}>Miles</option><option value="km" ${cfg.units==='km'?'selected':''}>Kilometers</option></select></label>
   <button class="row" data-a="goals"><span>Daily goals</span><span class="dim">›</span></button>
@@ -199,10 +200,79 @@ const screens={
 };
 const seg=()=>`<div class="seg">${['Day','Week','Month'].map(r=>`<button class="${r===range?'on':''}" data-a="range" data-k="${r}">${r}</button>`).join('')}</div>`;
 
-const ICON={summary:'<path d="M3 12h4l2-6 4 13 3-7h5"/>',sleep:'<path d="M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.500 10.5z"/>',fitness:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',reminders:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M4 4l3-2M20 4l-3-2"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'};
+/* ---------- insights: compares you with your own usual, never with other people ---------- */
+const dayKey=(ago=0)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-ago);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const FIELDS=[['sleep','Hours slept last night',0,16,.25],['drinks','Alcoholic drinks today',0,40,1],['caffeine','Caffeinated drinks today',0,20,1],['mood','Mood (1 low, 5 great)',1,5,1],['energy','Energy (1 low, 5 great)',1,5,1],['soreness','Soreness (1 none, 5 very)',1,5,1],['rhr','Resting heart rate (bpm)',30,200,1],['hrv','HRV (ms)',5,250,1],['temp','Skin temperature (°F)',90,106,.1],['spo2','Blood oxygen (%)',70,100,1]];
+function sampleDays(){const o={};for(let a=34;a>=0;a--){const before=o[dayKey(a+1)]?.drinks||0,n=i=>rnd(a*7+i)-.5,drinks=rnd(a*3+1)>.7?1+Math.floor(rnd(a+9)*4):0,ill=a<2?1:0;
+ o[dayKey(a)]={sleep:+(7.4+n(1)-before*.3).toFixed(1),drinks,caffeine:1+Math.floor(rnd(a+4)*3),mood:Math.max(1,Math.min(5,Math.round(4+n(2)*2-before*.4))),energy:Math.max(1,Math.min(5,Math.round(4+n(3)*2-before*.5))),soreness:2,
+ rhr:Math.round(60+n(4)*3+before*2.2+ill*7),hrv:Math.round(55+n(5)*6-before*4.5-ill*9),temp:+(97.5+n(6)*.3+ill*1.1).toFixed(1),spo2:Math.round(97+n(7)),sick:!!ill}}return o}
+const book=()=>cfg.sample?sampleDays():journal;
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const past=(b,k,from,to)=>{const a=[];for(let i=from;i<=to;i++){const v=b[dayKey(i)]?.[k];if(v!=null)a.push(v)}return a};
+function analyze(){
+ const b=book(), t=b[dayKey()]||{}, y=b[dayKey(1)]||{}, flags=[], parts=[];
+ const base=k=>{const a=past(b,k,1,28);return a.length>=5?avg(a):null};
+ const flag=(level,title,body)=>flags.push({level,title,body});
+ const move=(name,pts)=>{if(pts)parts.push([name,Math.round(pts)])};
+ const diff=k=>t[k]!=null&&base(k)!=null?t[k]-base(k):null;
+ const rhr=diff('rhr'),hrv=diff('hrv'),temp=diff('temp');
+ if(temp>=.8&&rhr>=4)flag('high','Your body may be fighting something','Temperature and resting heart rate are both above your usual. Take it easy, drink fluids, and see how you feel. This is not a diagnosis.');
+ else if(temp>=.8)flag('mid','Temperature above your usual',`Up ${temp.toFixed(1)}°F. A warm room or blankets can cause this too. Check again later.`);
+ if(rhr>=5)flag('mid','Resting heart rate is up',`${Math.round(rhr)} bpm above your usual. Common reasons are alcohol, short sleep, illness or hard training.`);
+ if(hrv!=null&&hrv<=-.2*base('hrv'))flag('mid','HRV is low for you','Favor light movement today and an earlier bedtime.');
+ if(t.spo2!=null&&t.spo2<92)flag('high','Low blood oxygen reading','Rings can misread. Sit still, warm your hand and measure again. If it stays low, or breathing is hard, get medical care now.');
+ if(t.sick)flag('mid','You marked yourself unwell','Skip hard workouts until you feel normal again.');
+ const nights=past(b,'sleep',0,6);
+ if(nights.length>=3){const debt=nights.reduce((a,h)=>a+Math.max(0,8-h),0);if(debt>=5)flag('mid','Sleep debt is building',`About ${Math.round(debt)} hours short of 8 a night over your last ${nights.length} logged nights. Add 30 minutes tonight.`)}
+ const week=past(b,'drinks',0,6).reduce((a,v)=>a+v,0);
+ if(week>=8)flag('mid','Drinking is adding up',`${week} drinks in the last 7 days. A few alcohol-free days usually help sleep and recovery.`);
+ if(t.sleep!=null)move('Sleep',Math.max(-30,Math.min(5,(t.sleep-7.5)*10)));
+ if(rhr!=null)move('Resting heart rate',Math.max(-20,Math.min(8,-rhr*2)));
+ if(hrv!=null)move('HRV',Math.max(-20,Math.min(8,hrv/2)));
+ if(temp>.4)move('Temperature',-Math.min(15,temp*10));
+ if(y.drinks)move('Drinks yesterday',-Math.min(20,y.drinks*5));
+ if(t.soreness>2)move('Soreness',-(t.soreness-2)*4);
+ if(t.energy)move('How you feel',(t.energy-3)*4);
+ const score=t.sleep!=null||rhr!=null||hrv!=null?Math.max(1,Math.min(100,Math.round(85+parts.reduce((a,p)=>a+p[1],0)))):null;
+ const plan=score==null?'Log today’s check-in to get a plan.':t.sick||flags.some(f=>f.level==='high')||score<55?'Recovery day: gentle walking only, water, and bed early.':score<75?'Moderate day: move, but leave the hardest session for later.':'Good day to push: your numbers support a harder workout.';
+ return{score,parts,flags,plan};
+}
+function patterns(){
+ const b=book(), out=[];
+ const tests=[['After drinking',d=>d.drinks>0,d=>d.drinks===0,'drinks'],['After 3+ caffeinated drinks',d=>d.caffeine>=3,d=>d.caffeine<3,'caffeine'],['After 7+ hours of sleep',d=>d.sleep>=7,d=>d.sleep<7,'sleep']];
+ const what=[['rhr','resting heart rate','bpm',1],['hrv','HRV','ms',3],['sleep','sleep','h',.3],['energy','energy','pts',.4]];
+ for(const[name,yes,no,key]of tests)for(const[k,label,unit,min]of what){
+  if(k===key)continue;const A=[],B=[],same=key==='sleep';
+  for(let i=0;i<60;i++){const cause=b[dayKey(same?i:i+1)],effect=b[dayKey(i)];if(!cause||cause[key]==null||effect?.[k]==null)continue;if(yes(cause))A.push(effect[k]);else if(no(cause))B.push(effect[k])}
+  if(A.length<3||B.length<3)continue;const d=avg(A)-avg(B);
+  if(Math.abs(d)>=min)out.push({text:`${name}, your ${label} is ${Math.abs(d).toFixed(unit==='h'||unit==='pts'?1:0)} ${unit} ${d>0?'higher':'lower'}.`,n:`${A.length} days vs ${B.length}`,size:Math.abs(d)/min});
+ }
+ return out.sort((a,b)=>b.size-a.size).slice(0,5);
+}
+function streak(){const b=book();let n=0;for(let i=b[dayKey()]?0:1;b[dayKey(i)];i++)n++;return n}
+function insights(){
+ const a=analyze(),p=patterns(),b=book(),week=[6,5,4,3,2,1,0].map(i=>b[dayKey(i)]?.drinks);
+ return head('Insights',date())+
+ `<div class="card"><div class="label"><span>Readiness</span><span>${a.score==null?'No check-in':a.plan.startsWith('Recovery')?'Recover':a.score>=75?'Ready':'Steady'}</span></div><div class="big" style="font-size:56px">${a.score??'--'}<small>/100</small></div><div class="bar"><b style="width:${a.score||0}%"></b></div><p style="margin-top:10px">${a.plan}</p>
+ ${a.parts.length?`<details><summary>What moved your score</summary><table>${a.parts.map(x=>`<tr><td>${x[0]}</td><td>${x[1]>0?'+':''}${x[1]}</td></tr>`).join('')}</table></details>`:''}</div>
+ <button class="btn" data-a="checkin" style="margin-bottom:12px">${journal[dayKey()]?'Edit today’s check-in':'Daily check-in'}</button>
+ <h2>Watch list</h2>${a.flags.length?a.flags.map(f=>`<div class="card" style="border-left:4px solid var(--${f.level==='high'?'move':'awake'})"><b>${f.level==='high'?'⚠️ Important':'👀 Heads up'}: ${f.title}</b><div class="dim" style="margin-top:4px">${f.body}</div></div>`).join(''):`<div class="card dim">${a.score==null?'Nothing to check yet.':'✓ Nothing unusual in what’s logged.'}</div>`}
+ <h2>Your patterns</h2><div class="card">${p.length?p.map(x=>`<div class="row"><div>${x.text}<div class="dim">${x.n}</div></div></div>`).join(''):'<div class="dim">Patterns appear after about a week of check-ins with some variety, such as days with and without drinks.</div>'}</div>
+ <div class="card"><div class="label"><span>Drinks, last 7 days</span><span>${week.reduce((s,v)=>s+(v||0),0)} total</span></div><table style="margin-top:8px">${week.map((v,i)=>`<tr><td>${new Date(dayKey(6-i)+'T12:00').toLocaleDateString('en-US',{weekday:'long'})}</td><td>${v??'not logged'}</td></tr>`).join('')}</table></div>
+ <div class="card"><div class="label"><span>Check-in streak</span></div><div class="big">${streak()}<small>days</small></div></div>
+ <p class="dim" style="margin:0 4px">Patterns show what happens together, not proof of cause. Elenva is not a medical device. For chest pain or trouble breathing, call 911.</p>`;
+}
+function checkin(){const t=journal[dayKey()]||{};
+ sheet('Check-in',`<p class="dim" style="margin-bottom:10px">Fill in what you know and leave the rest blank.</p><div class="card fields">${FIELDS.map(([k,n,lo,hi,st])=>`<label>${n}<input type="number" inputmode="decimal" data-f="${k}" min="${lo}" max="${hi}" step="${st}" value="${t[k]??''}"></label>`).join('')}<label class="row"><span>I feel sick</span><input type="checkbox" class="switch" id="sickBox" ${t.sick?'checked':''}></label></div><button class="btn" data-a="savecheck">Save</button>`)}
+function savecheck(){const o={};for(const i of document.querySelectorAll('[data-f]')){if(i.value==='')continue;const v=+i.value;if(!(v>=+i.min&&v<=+i.max)){toast('Check this value: '+i.parentNode.textContent.trim());return}o[i.dataset.f]=v}
+ if($('#sickBox').checked)o.sick=true;if(!Object.keys(o).length){toast('Nothing to save yet.');return}
+ journal[dayKey()]=o;cfg.sample=false;save();closeSheet();toast('Saved.')}
+screens.insights=insights;
+
+const ICON={insights:'<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 11c.6.500 1 1.200 1 2h5c0-.800.4-1.500 1-2A6 6 0 0 0 12 3z"/>',summary:'<path d="M3 12h4l2-6 4 13 3-7h5"/>',sleep:'<path d="M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.500 10.5z"/>',fitness:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',reminders:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M4 4l3-2M20 4l-3-2"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'};
 function render(){
  charts=[];$('#view').innerHTML=screens[tab]();
- $('#nav').innerHTML=Object.keys(ICON).map(k=>`<button class="${k===tab?'on':''}" data-a="tab" data-k="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+ $('#nav').innerHTML=['summary','insights','sleep','fitness','reminders','me'].map(k=>`<button class="${k===tab?'on':''}" data-a="tab" data-k="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
 }
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',5000)}
 let onClose=null;
@@ -298,7 +368,7 @@ async function autoConnect(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoConnect()});
 // Let go of the ring when the page reloads or closes, so it can be found again.
 addEventListener('pagehide',()=>{const d=ring.device;ring.device=null;ring.on=false;ring.battery=null;try{d?.gatt.disconnect?.()}catch{}});
-const report=()=>`Version 7 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+const report=()=>`Version 8 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
 function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
  <div class="card"><b>${ring.on?'● Connected to '+esc(ring.device.name||'your ring'):'Not connected'}</b></div>
  <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button></div>
@@ -314,11 +384,12 @@ const actions={
  detail:k=>{detailKey=k;detailRange='Day';detail()},
  drange:k=>{detailRange=k;detail()},
  close:closeSheet,connect:()=>connect(),check,
+ disconnect:()=>{const d=ring.device;ring.device=null;ring.on=false;ring.battery=null;try{d?.gatt.disconnect?.()}catch{}log('Disconnected by you');render();toast('Ring released. You can close Bluefy now.')},
  copy:()=>copy(report()),
- export:()=>copy(JSON.stringify({cfg,reminders,workouts,readings},null,1)),
+ export:()=>copy(JSON.stringify({cfg,reminders,workouts,readings,journal},null,1)),
  measure:()=>toast(ring.hrChar&&ring.on?'Listening. Heart rate appears as the ring sends it.':'Measuring isn’t set up for your ring yet. Run Ring check in the Me tab.'),
  breathe:()=>sheet('Breathe','<div class="breathe"></div><p class="dim" style="text-align:center">Breathe in as it grows, out as it shrinks.</p>'),
- workout,
+ workout,checkin,savecheck,
  goals:()=>sheet('Daily goals',`<div class="card fields">${[['steps','Steps'],['dist','Distance ('+cfg.units+')'],['cal','Calories']].map(([k,n])=>`<label>${n}<input type="number" inputmode="decimal" min="0" data-goal="${k}" value="${cfg.goals[k]}"></label>`).join('')}</div><button class="btn" data-a="close">Save</button>`),
  addrem:()=>{const text=$('#rText').value.trim()||'Reminder',time=$('#rTime').value;if(!time)return;reminders.push({text,time});reminders.sort((a,b)=>a.time.localeCompare(b.time));save();render()},
  delrem:k=>{reminders.splice(+k,1);save();render()}
