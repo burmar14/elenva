@@ -296,7 +296,9 @@ async function autoConnect(){
  catch(e){log('Auto-connect failed: '+why(e))}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoConnect()});
-const report=()=>`Version 6 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+// Let go of the ring when the page reloads or closes, so it can be found again.
+addEventListener('pagehide',()=>{const d=ring.device;ring.device=null;ring.on=false;ring.battery=null;try{d?.gatt.disconnect?.()}catch{}});
+const report=()=>`Version 7 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
 function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
  <div class="card"><b>${ring.on?'● Connected to '+esc(ring.device.name||'your ring'):'Not connected'}</b></div>
  <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button></div>
