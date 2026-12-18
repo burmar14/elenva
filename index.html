@@ -242,15 +242,17 @@ async function findServices(server,wanted){
  const found=[];for(const u of wanted){try{const s=await server.getPrimaryService(u);if(s)found.push(s)}catch{}}
  return found;
 }
-async function connect(){
+async function connect(all){
  if(!navigator.bluetooth){toast('This browser has no Bluetooth. On iPhone, open this page in Bluefy.');return}
  let step='choosing the ring';
  try{
   const extra=store.get('uuid',''), wanted=extra?[...SERVICES,extra]:SERVICES;
   log('Looking for the ring');
+  const everything={acceptAllDevices:true,optionalServices:wanted};
   let d;
-  try{d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:wanted})}
-  catch(e){if(e?.name==='NotFoundError')throw e;log('First try failed: '+why(e));d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ELENVA'}],optionalServices:wanted})}
+  if(all===true)d=await navigator.bluetooth.requestDevice(everything);
+  else try{d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ELENVA'}],optionalServices:wanted})}
+  catch(e){if(e?.name==='NotFoundError')throw e;log('Name filter failed: '+why(e));d=await navigator.bluetooth.requestDevice(everything)}
   if(!d?.gatt)throw new Error('no ring was returned');
   step='connecting';toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.services=[];ring.hrChar=null;ring.battery=null;
   cfg.sample=false;save();log('Connected to '+(d.name||'unnamed device'));
@@ -275,9 +277,9 @@ async function connect(){
   log('Error while '+step+': '+why(e));toast('Could not connect while '+step+': '+why(e));if($('#sheet').classList.contains('on'))check();
  }
 }
-const report=()=>`Version 2 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+const report=()=>`Version 3 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
 function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
- <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button></div>
+ <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button><button class="btn ghost" data-a="showall">Ring not listed? Show all devices</button></div>
  <h2>Report</h2><pre>${esc(report())}</pre><h2>Live log</h2><pre id="log">${esc(ring.log.join('\n'))}</pre>
  <div class="card fields" style="margin-top:12px"><div class="dim">Advanced: add a service ID (from nRF Connect), then connect again.</div><input id="uuidBox" placeholder="0000xxxx-0000-1000-8000-00805f9b34fb" value="${esc(store.get('uuid',''))}" autocapitalize="off"></div>`)}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied.')}catch{sheet('Copy this',`<pre>${esc(text)}</pre>`)}}
@@ -289,7 +291,7 @@ const actions={
  sample:()=>{cfg.sample=false;save();render()},
  detail:k=>{detailKey=k;detailRange='Day';detail()},
  drange:k=>{detailRange=k;detail()},
- close:closeSheet,connect,check,
+ close:closeSheet,connect,check,showall:()=>connect(true),
  copy:()=>copy(report()),
  export:()=>copy(JSON.stringify({cfg,reminders,workouts,readings},null,1)),
  measure:()=>toast(ring.hrChar&&ring.device.gatt.connected?'Listening. Heart rate appears as the ring sends it.':'Measuring isn’t set up for your ring yet. Run Ring check in the Me tab.'),
