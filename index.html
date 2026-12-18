@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Elenva</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--card2:#f2f2f7;--text:#111113;--dim:#66666d;--line:#e3e3e8;--accent:#c4655a;--onaccent:#fff;--nav:rgba(250,250,252,.82);
+--deep:#6a4ce2;--rem:#00b894;--light:#257de0;--awake:#f47230;--move:#f0436a;--steps:#2fa836;--dist:#1c9fd6;--series:#c4655a}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--text:#f5f5f7;--dim:#9a9aa1;--line:#333336;--accent:#e8a294;--onaccent:#1c0f0c;--nav:rgba(28,28,30,.82);
+--deep:#9887ef;--rem:#00a888;--light:#338ced;--awake:#e76624;--move:#ff5a7d;--steps:#8fe03a;--dist:#3fd0ee;--series:#e8a294}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto;padding:16px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin:8px 4px 16px}
+h1{font-size:34px;letter-spacing:-.02em;line-height:1.1}
+h2{font-size:22px;margin:26px 4px 10px;letter-spacing:-.01em}
+.sub{color:var(--dim);font-size:13px;font-weight:600}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px;display:block;width:100%;text-align:left}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid .card{margin:0}
+.label{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+.label span:last-child{color:var(--dim);font-weight:400}
+.big{font-size:32px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big small{font-size:14px;color:var(--dim);font-weight:600;margin-left:3px}
+.dim{color:var(--dim);font-size:13px}
+.btn{background:var(--accent);color:var(--onaccent);font-weight:600;border-radius:14px;padding:13px 18px;width:100%}
+.btn.ghost{background:var(--card2);color:var(--text)}
+.pill{background:var(--card);border-radius:99px;padding:7px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.banner{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px dashed var(--line);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.banner button{color:var(--accent);font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.row:first-child{border-top:0}
+.rings{display:flex;align-items:center;gap:18px}
+.rings svg{flex:none}
+.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;padding:6px;border-radius:8px;font-size:13px;font-weight:600}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px #0003}
+.chart{position:relative;touch-action:pan-y}.chart svg{width:100%;display:block;overflow:visible}
+.chart text{fill:var(--dim);font-size:10px}
+.tip{min-height:18px;font-size:13px;font-weight:600;text-align:right}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.bar{height:6px;background:var(--card2);border-radius:9px;overflow:hidden;margin-top:5px}.bar b{display:block;height:100%;background:var(--accent)}
+table{width:100%;font-size:13px;border-collapse:collapse}td{padding:4px 0;border-top:1px solid var(--line)}td:last-child{text-align:right}
+summary{color:var(--accent);font-size:13px;font-weight:600;margin-top:10px}
+nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:496px;margin:0 auto;display:flex;background:var(--nav);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--line);border-radius:99px;padding:5px;z-index:5}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;border-radius:99px;font-size:10px;font-weight:600;color:var(--dim)}
+nav button.on{background:var(--card2);color:var(--accent)}
+nav svg,.ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sheet{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding:env(safe-area-inset-top) 0 40px;display:none}
+.sheet.on{display:block}
+input,select{background:var(--card2);border:0;border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+.fields{display:grid;gap:8px}
+.switch{width:auto;accent-color:var(--accent);transform:scale(1.4)}
+pre{white-space:pre-wrap;word-break:break-all;font:11px/1.5 ui-monospace,monospace;background:var(--card2);border-radius:10px;padding:10px;max-height:260px;overflow:auto}
+.breathe{width:180px;height:180px;margin:40px auto;border-radius:50%;background:radial-gradient(var(--accent),transparent 72%);animation:br 10s ease-in-out infinite}
+@keyframes br{0%,100%{transform:scale(.55)}40%,50%{transform:scale(1.15)}}
+#toast{position:fixed;left:16px;right:16px;bottom:110px;max-width:488px;margin:0 auto;background:var(--text);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:14px;z-index:20;display:none}
+</style>
+</head>
+<body>
+<main id="view"></main>
+<div class="sheet" id="sheet"><main id="sheetBody"></main></div>
+<nav id="nav"></nav>
+<div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem('elenva.'+k))??d}catch{return d}},set:(k,v)=>localStorage.setItem('elenva.'+k,JSON.stringify(v))};
+let cfg=store.get('cfg',{sample:true,units:'mi',goals:{steps:8000,dist:3.1,cal:300},name:'Me'});
+let reminders=store.get('rem',[]), workouts=store.get('work',[]), readings=store.get('readings',[]);
+const save=()=>{store.set('cfg',cfg);store.set('rem',reminders);store.set('work',workouts);store.set('readings',readings)};
+let tab='summary', range='Day';
+const ring={device:null,battery:null,hrChar:null,log:[],services:[]};
+
+/* ---------- data: invented sample values, or only what was really read ---------- */
+const rnd=i=>{const x=Math.sin(i*91.7)*43758.5;return x-Math.floor(x)};
+const M={
+ hr:{name:'Heart rate',unit:'bpm',base:68,amp:16,dp:0},
+ spo2:{name:'Blood oxygen',unit:'%',base:97,amp:2,dp:0},
+ temp:{name:'Skin temperature',unit:'°F',base:97.6,amp:.9,dp:1},
+ hrv:{name:'HRV',unit:'ms',base:52,amp:18,dp:0},
+ stress:{name:'Stress',unit:'/100',base:34,amp:22,dp:0},
+ steps:{name:'Steps',unit:'steps',base:6400,amp:3600,dp:0,bar:true},
+ sleep:{name:'Time asleep',unit:'h',base:7.1,amp:1.4,dp:1,bar:true}
+};
+function series(k,r){
+ const m=M[k], n=r==='Day'?24:r==='Week'?7:30;
+ const lab=i=>{if(r==='Day')return String(i).padStart(2,'0')+':00';const d=new Date();d.setDate(d.getDate()-(n-1-i));return d.toLocaleDateString('en-US',r==='Week'?{weekday:'short'}:{month:'short',day:'numeric'})};
+ return Array.from({length:n},(_,i)=>{
+  let v=null;
+  if(cfg.sample){v=m.base+(rnd(i+k.length*13+n)-.5)*m.amp; if(k==='steps'&&r==='Day')v=i<7?0:v/13}
+  else{const d=new Date();if(r==='Day')d.setHours(i,0,0,0);else{d.setHours(0,0,0,0);d.setDate(d.getDate()-(n-1-i))}
+   const end=+d+(r==='Day'?36e5:864e5);const x=readings.filter(p=>p.k===k&&p.t>=+d&&p.t<end);
+   if(x.length)v=x.reduce((a,p)=>a+p.v,0)/x.length}
+  return {l:lab(i),v:v==null?null:+v.toFixed(m.dp)}
+ });
+}
+const have=a=>a.filter(p=>p.v!=null);
+const latest=k=>{const a=have(series(k,'Day'));return a.length?a[a.length-1].v:null};
+const fmt=v=>v==null?'--':v.toLocaleString('en-US');
+function today(){
+ if(cfg.sample)return{steps:5842,dist:cfg.units==='mi'?2.6:4.2,cal:214,score:82};
+ const start=new Date().setHours(0,0,0,0), w=workouts.filter(x=>x.t>=start);
+ const mi=w.reduce((a,x)=>a+x.mi,0);
+ return{steps:null,dist:w.length?+(cfg.units==='mi'?mi:mi*1.609).toFixed(2):null,cal:null,score:null};
+}
+const STAGES=[['Deep','deep',84],['REM','rem',102],['Light','light',231],['Awake','awake',21]];
+const hm=m=>`${Math.floor(m/60)}h ${m%60}m`;
+
+/* ---------- charts ---------- */
+let charts=[];
+function chart(k,r,h=120){
+ const id='c'+charts.length, data=series(k,r);charts.push({id,k,data});
+ const vals=have(data).map(p=>p.v);
+ if(!vals.length)return `<div class="dim" style="height:${h}px;display:grid;place-items:center">No data yet</div>`;
+ const bar=M[k].bar, W=320, L=34;
+ let lo=bar?0:Math.min(...vals), hi=Math.max(...vals); if(hi===lo){hi+=1;lo-=bar?0:1}
+ const x=i=>L+(i+.5)*(W-L)/data.length, y=v=>6+(h-24)*(1-(v-lo)/(hi-lo));
+ let g=[lo,(lo+hi)/2,hi].map(v=>`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="0" y="${y(v)+3}">${+v.toFixed(M[k].dp)}</text>`).join('');
+ if(bar){const bw=Math.max(3,(W-L)/data.length-3);g+=data.map((p,i)=>p.v>0?`<rect x="${x(i)-bw/2}" y="${y(p.v)}" width="${bw}" height="${y(0)-y(p.v)}" rx="${Math.min(4,bw/2)}" fill="var(--series)"/>`:'').join('')}
+ else{let d='',pen=false;data.forEach((p,i)=>{if(p.v==null){pen=false;return}d+=(pen?'L':'M')+x(i)+' '+y(p.v);pen=true});
+  g+=`<path d="${d}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if(vals.length<8)g+=data.map((p,i)=>p.v==null?'':`<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="var(--series)"/>`).join('')}
+ [0,Math.floor(data.length/2),data.length-1].forEach((i,n)=>g+=`<text x="${x(i)}" y="${h-2}" text-anchor="${['start','middle','end'][n]}">${data[i].l}</text>`);
+ return `<div class="tip" id="${id}t"></div><div class="chart" data-c="${charts.length-1}"><svg viewBox="0 0 ${W} ${h}">${g}<line class="cross" y1="6" y2="${h-18}" stroke="var(--dim)" visibility="hidden"/></svg></div>`;
+}
+function hover(e){
+ const el=e.target.closest?.('.chart');if(!el)return;
+ const c=charts[el.dataset.c], b=el.getBoundingClientRect(), px=(e.clientX-b.left)/b.width*320;
+ const i=Math.max(0,Math.min(c.data.length-1,Math.floor((px-34)/(286/c.data.length)))), p=c.data[i];
+ $('#'+c.id+'t').textContent=`${p.l} · ${p.v==null?'no data':fmt(p.v)+' '+M[c.k].unit}`;
+ const l=el.querySelector('.cross'), x=34+(i+.5)*286/c.data.length;l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
+}
+addEventListener('pointerdown',hover);addEventListener('pointermove',hover);
+const tableFor=(k,r)=>`<details><summary>Show as table</summary><table>${series(k,r).map(p=>`<tr><td>${p.l}</td><td>${fmt(p.v)}</td></tr>`).join('')}</table></details>`;
+
+function rings(size){
+ const t=today();
+ const list=[[t.cal,cfg.goals.cal,'move'],[t.steps,cfg.goals.steps,'steps'],[t.dist,cfg.goals.dist,'dist']];
+ return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" role="img" aria-label="Activity rings">${list.map(([v,g,c],i)=>{const r=52-i*14,C=2*Math.PI*r,f=Math.min(1,(v||0)/g);
+  return `<circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--${c})" stroke-opacity=".2" stroke-width="12"/>${f?`<circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--${c})" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 60 60)"/>`:''}`}).join('')}</svg>`;
+}
+function ringStats(){
+ const t=today(), row=(n,c,v,g,u)=>`<div><div class="dim">${n}</div><div style="font-weight:700;font-size:20px;color:var(--${c})">${fmt(v)}<span class="dim"> / ${fmt(g)} ${u}</span></div></div>`;
+ return `<div>${row('Calories','move',t.cal,cfg.goals.cal,'kcal')}${row('Steps','steps',t.steps,cfg.goals.steps,'')}${row('Distance','dist',t.dist,cfg.goals.dist,cfg.units)}</div>`;
+}
+const tile=k=>`<button class="card" data-a="detail" data-k="${k}"><div class="label"><span>${M[k].name}</span></div><div class="big">${fmt(latest(k))}<small>${M[k].unit}</small></div><div class="dim">${latest(k)==null?'No data yet':'Tap for trends'}</div></button>`;
+
+/* ---------- screens ---------- */
+const head=(title,sub)=>`<header><div><div class="sub">${sub}</div><h1>${title}</h1></div><button class="pill" data-a="connect">${ring.device?.gatt.connected?'● '+(ring.battery!=null?ring.battery+'%':'Connected'):'Connect ring'}</button></header>
+${cfg.sample?'<div class="banner"><span><b>Sample data.</b> These numbers are made up to show the design.</span><button data-a="sample">Hide</button></div>':''}`;
+const date=()=>new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
+const screens={
+ summary(){const s=today().score;return head('Summary',date())+
+  `<button class="card" data-a="tab" data-k="fitness"><div class="label"><span>Activity</span><span>›</span></div><div class="rings" style="margin-top:10px">${rings(140)}${ringStats()}</div></button>
+  <div class="card"><div class="label"><span>Recovery</span><span>${s==null?'No record':'Good'}</span></div><div class="big">${fmt(s)}<small>/100</small></div><div class="bar"><b style="width:${s||0}%"></b></div>
+  <p class="dim" style="margin-top:8px">${s==null?'Wear your ring while you sleep to see recovery.':'You slept well. A normal training day should feel fine.'}</p></div>
+  <button class="card" data-a="detail" data-k="hr"><div class="label"><span>Heart rate</span><span>Today ›</span></div><div class="big">${fmt(latest('hr'))}<small>bpm</small></div>${chart('hr','Day',90)}</button>
+  <button class="btn" data-a="measure" style="margin-bottom:12px">Measure heart rate</button>
+  <div class="grid">${['spo2','temp','hrv','stress'].map(tile).join('')}</div>
+  <h2>Mindfulness</h2><button class="card" data-a="breathe"><div class="label"><span>Breathe</span><span>›</span></div><div class="dim">A guided calm-down, 10 seconds a breath.</div></button>`},
+ sleep(){const on=cfg.sample,total=on?STAGES.slice(0,3).reduce((a,s)=>a+s[2],0):null;
+  let night='<div class="dim" style="padding:24px 0;text-align:center">No sleep recorded. Wear your ring tonight.</div>';
+  if(on){const seq=[[2,35],[0,40],[2,30],[1,25],[2,50],[3,8],[0,44],[2,58],[1,35],[3,13],[2,58],[1,42]],sum=seq.reduce((a,s)=>a+s[1],0);let x=0;
+   night=`<div class="chart-static"><svg viewBox="0 0 320 112" width="100%">${seq.map(([s,m])=>{const w=m/sum*320,r=`<rect x="${x+1}" y="${[78,26,52,0][s]}" width="${w-2}" height="22" rx="4" fill="var(--${STAGES[s][1]})"><title>${STAGES[s][0]} ${m} min</title></rect>`;x+=w;return r}).join('')}<text x="0" y="111" fill="var(--dim)" font-size="10">11:12 PM</text><text x="320" y="111" text-anchor="end" fill="var(--dim)" font-size="10">6:30 AM</text></svg></div>
+   <div class="legend">${STAGES.map(s=>`<div><i style="background:var(--${s[1]})"></i>${s[0]} <b>${hm(s[2])}</b></div>`).join('')}</div>`}
+  return head('Sleep',date())+seg()+(range==='Day'?
+   `<div class="card"><div class="label"><span>Time asleep</span></div><div class="big">${on?hm(total):'--'}</div>${night}</div>
+   <div class="card"><div class="label"><span>Sleep score</span></div><div class="big">${on?'84':'--'}<small>/100</small></div>
+   ${[['Sleep time',88],['Deep sleep',81],['REM sleep',86],['Restfulness',78],['Breathing',90]].map(([n,v])=>`<div style="margin-top:12px"><div class="label"><span>${n}</span><span>${on?v:'--'}</span></div><div class="bar"><b style="width:${on?v:0}%"></b></div></div>`).join('')}</div>`
+   :`<div class="card"><div class="label"><span>Hours asleep</span></div>${chart('sleep',range,160)}${tableFor('sleep',range)}</div>`)},
+ fitness(){return head('Fitness',date())+
+  `<div class="card"><div class="rings">${rings(150)}${ringStats()}</div><button class="btn ghost" data-a="goals" style="margin-top:14px">Change goals</button></div>
+  <h2>Start a workout</h2><div class="card">${[['Walk','🚶'],['Run','🏃'],['Ride','🚴']].map(([n,i])=>`<button class="row" data-a="workout" data-k="${n}"><b>${i}&nbsp; Outdoor ${n}</b><span style="color:var(--accent);font-weight:700">Go</span></button>`).join('')}</div>
+  <h2>History</h2><div class="card">${workouts.length?workouts.slice(-10).reverse().map(w=>`<div class="row"><div><b>${esc(w.type)}</b><div class="dim">${new Date(w.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</div></div><div>${clock(w.sec)} · ${(cfg.units==='mi'?w.mi:w.mi*1.609).toFixed(2)} ${cfg.units}</div></div>`).join(''):'<div class="dim">Your workouts will show up here.</div>'}</div>
+  <div class="card"><div class="label"><span>Steps this week</span></div>${chart('steps','Week',130)}${tableFor('steps','Week')}</div>`},
+ reminders(){return head('Reminders','STAY ON TRACK')+
+  `<div class="card">${reminders.length?reminders.map((r,i)=>`<div class="row"><div><div class="big" style="font-size:26px">${esc(r.time)}</div><div class="dim">${esc(r.text)} · daily</div></div><button data-a="delrem" data-k="${i}" style="color:var(--accent);font-weight:600">Delete</button></div>`).join(''):'<div class="dim">No reminders yet.</div>'}</div>
+  <div class="card fields"><input id="rText" placeholder="Drink water, stand up, wind down…" maxlength="60"><input id="rTime" type="time" value="21:00" aria-label="Time"><button class="btn" data-a="addrem">Add reminder</button></div>
+  <p class="dim" style="margin:0 4px">These only alert while Elenva is open on your screen. For calls, messages and ring alarms, keep using the old app for now.</p>`},
+ me(){return head('Me','SETTINGS')+
+  `<div class="card"><div class="label"><span>My ring</span><span>${ring.device?.gatt.connected?'Connected':'Not connected'}</span></div><div class="big" style="font-size:24px">${esc(ring.device?.name||'ELENVA-G1')}</div>
+  <div class="dim">Battery: ${ring.battery!=null?ring.battery+'%':'--'}</div><div class="fields" style="margin-top:12px"><button class="btn" data-a="connect">Connect ring</button><button class="btn ghost" data-a="check">Ring check</button></div></div>
+  <div class="card"><label class="row"><span>Show sample data</span><input type="checkbox" class="switch" id="sampleBox" ${cfg.sample?'checked':''}></label>
+  <label class="row"><span>Distance</span><select id="unitBox" style="width:auto"><option value="mi" ${cfg.units==='mi'?'selected':''}>Miles</option><option value="km" ${cfg.units==='km'?'selected':''}>Kilometers</option></select></label>
+  <button class="row" data-a="goals"><span>Daily goals</span><span class="dim">›</span></button>
+  <button class="row" data-a="export"><span>Copy my data (backup)</span><span class="dim">›</span></button></div>
+  <p class="dim" style="margin:0 4px">Your data stays on this phone. Elenva is not a medical device.</p>`}
+};
+const seg=()=>`<div class="seg">${['Day','Week','Month'].map(r=>`<button class="${r===range?'on':''}" data-a="range" data-k="${r}">${r}</button>`).join('')}</div>`;
+
+const ICON={summary:'<path d="M3 12h4l2-6 4 13 3-7h5"/>',sleep:'<path d="M20 14.5A8 8 0 1 1 9.5 4a7 7 0 0 0 10.500 10.5z"/>',fitness:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',reminders:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M4 4l3-2M20 4l-3-2"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'};
+function render(){
+ charts=[];$('#view').innerHTML=screens[tab]();
+ $('#nav').innerHTML=Object.keys(ICON).map(k=>`<button class="${k===tab?'on':''}" data-a="tab" data-k="${k}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+}
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',5000)}
+let onClose=null;
+function sheet(title,html){$('#sheetBody').innerHTML=`<header><h1 style="font-size:28px">${title}</h1><button class="pill" data-a="close">Done</button></header>${html}`;$('#sheet').classList.add('on')}
+function closeSheet(){onClose?.();onClose=null;$('#sheet').classList.remove('on');render()}
+let detailKey,detailRange='Day';
+function detail(){const a=have(series(detailKey,detailRange)).map(p=>p.v),m=M[detailKey],f=v=>a.length?+v.toFixed(m.dp):'--';
+ sheet(m.name,`<div class="seg">${['Day','Week','Month'].map(r=>`<button class="${r===detailRange?'on':''}" data-a="drange" data-k="${r}">${r}</button>`).join('')}</div>
+ <div class="card">${chart(detailKey,detailRange,200)}${tableFor(detailKey,detailRange)}</div>
+ <div class="card">${[['Average',a.reduce((x,y)=>x+y,0)/a.length],['Lowest',Math.min(...a)],['Highest',Math.max(...a)]].map(([n,v])=>`<div class="row"><span>${n}</span><b>${f(v)} ${m.unit}</b></div>`).join('')}</div>`)}
+
+/* ---------- workouts (phone GPS) ---------- */
+const clock=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+function workout(type){
+ let mi=0,last=null;const t=Date.now();
+ sheet('Outdoor '+type,`<div class="card" style="text-align:center"><div class="big" style="font-size:64px" id="wTime">00:00</div><div class="big" id="wDist"></div><div class="dim" id="wGps">Waiting for GPS… keep this screen open.</div></div><button class="btn" data-a="close">End and save</button>`);
+ const show=()=>{$('#wTime').textContent=clock(Math.round((Date.now()-t)/1000));$('#wDist').textContent=(cfg.units==='mi'?mi:mi*1.609).toFixed(2)+' '+cfg.units};show();
+ const timer=setInterval(show,1000);
+ const gps=navigator.geolocation?.watchPosition(p=>{const c=p.coords;if(c.accuracy>40)return;$('#wGps').textContent='GPS on · keep this screen open';
+  if(last){const R=3958.8,r=Math.PI/180,a=Math.sin((c.latitude-last.latitude)*r/2)**2+Math.cos(last.latitude*r)*Math.cos(c.latitude*r)*Math.sin((c.longitude-last.longitude)*r/2)**2,d=2*R*Math.asin(Math.sqrt(a));if(d<.003)return;mi+=d}
+  last=c},()=>$('#wGps').textContent='No location access. Timing only.',{enableHighAccuracy:true});
+ onClose=()=>{clearInterval(timer);if(gps!=null)navigator.geolocation.clearWatch(gps);const sec=Math.round((Date.now()-t)/1000);if(sec>=5){workouts.push({type,t,sec,mi});save()}};
+}
+
+/* ---------- ring over Bluetooth: reads and listens only, never writes ---------- */
+const SERVICES=['battery_service','device_information','heart_rate','health_thermometer','pulse_oximeter',
+ '6e400001-b5a3-f393-e0a9-e50e24dcca9e','6e40fff0-b5a3-f393-e0a9-e50e24dcca9e','de5bf728-d711-4e47-af26-65e3012a5dc7',
+ 0x1812,0xfee0,0xfee7,0xfea0,0xfec0,0xffd0,0xffe0,0xfff0,0xff00,0xae00,0xae30,0xfd00,0x18f0];
+const hex=v=>[...new Uint8Array(v.buffer)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+const log=m=>{ring.log.push(new Date().toLocaleTimeString()+' '+m);if(ring.log.length>300)ring.log.shift();const p=$('#log');if(p)p.textContent=ring.log.join('\n')};
+function record(k,v){readings.push({k,v,t:Date.now()});if(readings.length>5000)readings.shift();save()}
+function onValue(e){
+ const c=e.target,v=c.value;log(c.uuid.slice(0,8)+' → '+hex(v));
+ if(c.uuid.startsWith('00002a19')){ring.battery=v.getUint8(0);refresh()}
+ if(c.uuid.startsWith('00002a37')){const bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);if(bpm){record('hr',bpm);refresh()}}
+}
+const refresh=()=>{if(!$('#sheet').classList.contains('on')&&tab!=='reminders')render()};
+async function connect(){
+ if(!navigator.bluetooth){toast('This browser has no Bluetooth. On iPhone, open this page in Bluefy.');return}
+ try{
+  const extra=store.get('uuid','');
+  const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:extra?[...SERVICES,extra]:SERVICES});
+  toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.services=[];ring.hrChar=null;ring.battery=null;
+  cfg.sample=false;save();log('Connected to '+(d.name||'unnamed device'));
+  d.addEventListener('gattserverdisconnected',()=>{log('Disconnected');ring.battery=null;refresh()},{once:true});
+  for(const s of await server.getPrimaryServices()){
+   const info={uuid:s.uuid,chars:[]};ring.services.push(info);
+   for(const c of await s.getCharacteristics()){
+    const p=Object.keys({read:1,write:1,writeWithoutResponse:1,notify:1,indicate:1}).filter(k=>c.properties[k]);
+    info.chars.push(c.uuid+' ['+p.join(', ')+']');
+    try{
+     if(c.properties.notify||c.properties.indicate){c.addEventListener('characteristicvaluechanged',onValue);await c.startNotifications()}
+     if(c.properties.read){const v=await c.readValue();onValue({target:{uuid:c.uuid,value:v}})}
+     if(c.uuid.startsWith('00002a37'))ring.hrChar=c;
+    }catch(e){log(c.uuid.slice(0,8)+' skipped: '+e.message)}
+   }
+  }
+  toast('Connected. '+ring.services.length+' services found.');render();if($('#sheet').classList.contains('on'))check();
+ }catch(e){if(e.name!=='NotFoundError')toast('Could not connect: '+e.message);log('Error: '+e.message)}
+}
+const report=()=>`Device: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
+ <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button></div>
+ <h2>Report</h2><pre>${esc(report())}</pre><h2>Live log</h2><pre id="log">${esc(ring.log.join('\n'))}</pre>
+ <div class="card fields" style="margin-top:12px"><div class="dim">Advanced: add a service ID (from nRF Connect), then connect again.</div><input id="uuidBox" placeholder="0000xxxx-0000-1000-8000-00805f9b34fb" value="${esc(store.get('uuid',''))}" autocapitalize="off"></div>`)}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied.')}catch{sheet('Copy this',`<pre>${esc(text)}</pre>`)}}
+
+/* ---------- events ---------- */
+const actions={
+ tab:k=>{tab=k;range='Day';render();scrollTo(0,0)},
+ range:k=>{range=k;render()},
+ sample:()=>{cfg.sample=false;save();render()},
+ detail:k=>{detailKey=k;detailRange='Day';detail()},
+ drange:k=>{detailRange=k;detail()},
+ close:closeSheet,connect,check,
+ copy:()=>copy(report()),
+ export:()=>copy(JSON.stringify({cfg,reminders,workouts,readings},null,1)),
+ measure:()=>toast(ring.hrChar&&ring.device.gatt.connected?'Listening. Heart rate appears as the ring sends it.':'Measuring isn’t set up for your ring yet. Run Ring check in the Me tab.'),
+ breathe:()=>sheet('Breathe','<div class="breathe"></div><p class="dim" style="text-align:center">Breathe in as it grows, out as it shrinks.</p>'),
+ workout,
+ goals:()=>sheet('Daily goals',`<div class="card fields">${[['steps','Steps'],['dist','Distance ('+cfg.units+')'],['cal','Calories']].map(([k,n])=>`<label>${n}<input type="number" inputmode="decimal" min="0" data-goal="${k}" value="${cfg.goals[k]}"></label>`).join('')}</div><button class="btn" data-a="close">Save</button>`),
+ addrem:()=>{const text=$('#rText').value.trim()||'Reminder',time=$('#rTime').value;if(!time)return;reminders.push({text,time});reminders.sort((a,b)=>a.time.localeCompare(b.time));save();render()},
+ delrem:k=>{reminders.splice(+k,1);save();render()}
+};
+addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)actions[b.dataset.a](b.dataset.k)});
+addEventListener('change',e=>{const t=e.target;
+ if(t.id==='sampleBox'){cfg.sample=t.checked;save();render()}
+ if(t.id==='unitBox'){const f=t.value==='km'?1.609:1/1.609;if(t.value!==cfg.units)cfg.goals.dist=+(cfg.goals.dist*f).toFixed(1);cfg.units=t.value;save();render()}
+ if(t.dataset.goal&&+t.value>0){cfg.goals[t.dataset.goal]=+t.value;save()}
+ if(t.id==='uuidBox'){const v=t.value.trim().toLowerCase();if(!v||/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v))store.set('uuid',v);else toast('That is not a full service ID.')}
+});
+let fired='';
+setInterval(()=>{const n=new Date(),hm2=n.toTimeString().slice(0,5);const r=reminders.find(x=>x.time===hm2);const key=n.toDateString()+hm2;if(r&&fired!==key){fired=key;toast('⏰ '+r.text)}},10000);
+render();
+</script>
+</body>
+</html>
