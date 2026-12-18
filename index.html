@@ -247,22 +247,25 @@ async function findServices(server,wanted){
  const found=[];for(const u of wanted){try{const s=await server.getPrimaryService(u);if(s)found.push(s)}catch{}}
  return found;
 }
-async function connect(all){
+const limit=(p,ms=15000)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('timed out')),ms))]);
+async function connect(all,known){
  if(!navigator.bluetooth){toast('This browser has no Bluetooth. On iPhone, open this page in Bluefy.');return}
+ if(ring.busy){if(!known)toast('Still connecting…');return}
  if(ring.on&&all!==true){toast('Already connected to '+(ring.device.name||'your ring')+'.');return}
- let step='choosing the ring';
+ ring.busy=true;let step='choosing the ring';
  try{
   const extra=store.get('uuid',''), wanted=extra?[...SERVICES,extra]:SERVICES;
   log('Looking for the ring');
   const everything={acceptAllDevices:true,optionalServices:wanted};
   let d;
-  if(all===true)d=await navigator.bluetooth.requestDevice(everything);
+  if(known)d=known;
+  else if(all===true)d=await navigator.bluetooth.requestDevice(everything);
   else try{d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ELENVA'}],optionalServices:wanted})}
   catch(e){if(e?.name==='NotFoundError')throw e;log('Name filter failed: '+why(e));d=await navigator.bluetooth.requestDevice(everything)}
   if(!d?.gatt)throw new Error('no ring was returned');
-  step='connecting';toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.on=true;ring.services=[];ring.hrChar=null;ring.battery=null;
+  step='connecting';if(!known)toast('Connecting…');const server=await limit(d.gatt.connect());ring.device=d;ring.on=true;ring.services=[];ring.hrChar=null;ring.battery=null;
   cfg.sample=false;save();log('Connected to '+(d.name||'unnamed device'));
-  d.addEventListener?.('gattserverdisconnected',()=>{log('Disconnected');ring.on=false;ring.battery=null;refresh()},{once:true});
+  d.addEventListener?.('gattserverdisconnected',()=>{log('Disconnected');ring.on=false;ring.battery=null;refresh();retry(d)},{once:true});
   step='reading the ring';
   for(const s of await findServices(server,wanted)){
    const info={uuid:s.uuid,chars:[]};ring.services.push(info);
@@ -277,13 +280,26 @@ async function connect(all){
     }catch(e){log(c.uuid.slice(0,8)+' skipped: '+why(e))}
    }
   }
-  toast('Connected. '+ring.services.length+' services found.');render();if($('#sheet').classList.contains('on'))check();
+  if(!known)toast('Connected. '+ring.services.length+' services found.');render();if($('#sheet').classList.contains('on'))check();
  }catch(e){
   if(e?.name==='NotFoundError'){log('No ring picked');return}
-  log('Error while '+step+': '+why(e));toast('Could not connect while '+step+': '+why(e));if($('#sheet').classList.contains('on'))check();
- }
+  log('Error while '+step+': '+why(e));if(known){try{known.gatt.disconnect?.()}catch{}ring.on=false;refresh();return}toast('Could not connect while '+step+': '+why(e));if($('#sheet').classList.contains('on'))check();
+ }finally{ring.busy=false}
 }
-const report=()=>`Version 4 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+// Reconnect without the device list: after a drop, and after a reload where the browser remembers the ring.
+async function retry(d){
+ for(const wait of [2,5,15,30]){await new Promise(r=>setTimeout(r,wait*1000));if(ring.on||ring.device!==d)return;await connect(false,d)}
+}
+async function autoConnect(){
+ if(ring.on||ring.busy)return;
+ if(ring.device){await connect(false,ring.device);return}
+ if(!navigator.bluetooth?.getDevices){log('This browser cannot remember the ring after a reload');return}
+ try{const list=await navigator.bluetooth.getDevices();log('Remembered devices: '+list.length);
+  const d=list.find(x=>x.name?.startsWith('ELENVA'));if(d)await connect(false,d)}
+ catch(e){log('Auto-connect failed: '+why(e))}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoConnect()});
+const report=()=>`Version 5 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
 function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
  <div class="card"><b>${ring.on?'● Connected to '+esc(ring.device.name||'your ring'):'Not connected'}</b></div>
  <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button><button class="btn ghost" data-a="showall">Ring not listed? Show all devices</button></div>
@@ -317,7 +333,7 @@ addEventListener('change',e=>{const t=e.target;
 });
 let fired='';
 setInterval(()=>{const n=new Date(),hm2=n.toTimeString().slice(0,5);const r=reminders.find(x=>x.time===hm2);const key=n.toDateString()+hm2;if(r&&fired!==key){fired=key;toast('⏰ '+r.text)}},10000);
-render();
+render();autoConnect();
 </script>
 </body>
 </html>
