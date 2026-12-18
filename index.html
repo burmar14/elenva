@@ -223,9 +223,11 @@ function workout(type){
 }
 
 /* ---------- ring over Bluetooth: reads and listens only, never writes ---------- */
-const SERVICES=['battery_service','device_information','heart_rate','health_thermometer','pulse_oximeter',
- '6e400001-b5a3-f393-e0a9-e50e24dcca9e','6e40fff0-b5a3-f393-e0a9-e50e24dcca9e','de5bf728-d711-4e47-af26-65e3012a5dc7',
- 0x1812,0xfee0,0xfee7,0xfea0,0xfec0,0xffd0,0xffe0,0xfff0,0xff00,0xae00,0xae30,0xfd00,0x18f0];
+// Full IDs only: some iPhone Bluetooth browsers reject short numbers and names.
+const std=n=>'0000'+n+'-0000-1000-8000-00805f9b34fb';
+const SERVICES=[...['180f','180a','180d','1809','1822','1812','fee0','fee7','fea0','fec0','ffd0','ffe0','fff0','ff00','ae00','ae30','fd00','18f0'].map(std),
+ '6e400001-b5a3-f393-e0a9-e50e24dcca9e','6e40fff0-b5a3-f393-e0a9-e50e24dcca9e','de5bf728-d711-4e47-af26-65e3012a5dc7'];
+const why=e=>e?.message||(typeof e==='string'&&e)||e?.name||'no reason given by the browser';
 const hex=v=>[...new Uint8Array(v.buffer)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
 const log=m=>{ring.log.push(new Date().toLocaleTimeString()+' '+m);if(ring.log.length>300)ring.log.shift();const p=$('#log');if(p)p.textContent=ring.log.join('\n')};
 function record(k,v){readings.push({k,v,t:Date.now()});if(readings.length>5000)readings.shift();save()}
@@ -235,30 +237,45 @@ function onValue(e){
  if(c.uuid.startsWith('00002a37')){const bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);if(bpm){record('hr',bpm);refresh()}}
 }
 const refresh=()=>{if(!$('#sheet').classList.contains('on')&&tab!=='reminders')render()};
+async function findServices(server,wanted){
+ try{const all=await server.getPrimaryServices();if(all?.length)return all}catch(e){log('Listing all services failed: '+why(e))}
+ const found=[];for(const u of wanted){try{const s=await server.getPrimaryService(u);if(s)found.push(s)}catch{}}
+ return found;
+}
 async function connect(){
  if(!navigator.bluetooth){toast('This browser has no Bluetooth. On iPhone, open this page in Bluefy.');return}
+ let step='choosing the ring';
  try{
-  const extra=store.get('uuid','');
-  const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:extra?[...SERVICES,extra]:SERVICES});
-  toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.services=[];ring.hrChar=null;ring.battery=null;
+  const extra=store.get('uuid',''), wanted=extra?[...SERVICES,extra]:SERVICES;
+  log('Looking for the ring');
+  let d;
+  try{d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:wanted})}
+  catch(e){if(e?.name==='NotFoundError')throw e;log('First try failed: '+why(e));d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ELENVA'}],optionalServices:wanted})}
+  if(!d?.gatt)throw new Error('no ring was returned');
+  step='connecting';toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.services=[];ring.hrChar=null;ring.battery=null;
   cfg.sample=false;save();log('Connected to '+(d.name||'unnamed device'));
-  d.addEventListener('gattserverdisconnected',()=>{log('Disconnected');ring.battery=null;refresh()},{once:true});
-  for(const s of await server.getPrimaryServices()){
+  d.addEventListener?.('gattserverdisconnected',()=>{log('Disconnected');ring.battery=null;refresh()},{once:true});
+  step='reading the ring';
+  for(const s of await findServices(server,wanted)){
    const info={uuid:s.uuid,chars:[]};ring.services.push(info);
-   for(const c of await s.getCharacteristics()){
-    const p=Object.keys({read:1,write:1,writeWithoutResponse:1,notify:1,indicate:1}).filter(k=>c.properties[k]);
+   let chars=[];try{chars=await s.getCharacteristics()}catch(e){log(s.uuid.slice(0,8)+' unreadable: '+why(e))}
+   for(const c of chars){
+    const p=Object.keys({read:1,write:1,writeWithoutResponse:1,notify:1,indicate:1}).filter(k=>c.properties?.[k]);
     info.chars.push(c.uuid+' ['+p.join(', ')+']');
     try{
-     if(c.properties.notify||c.properties.indicate){c.addEventListener('characteristicvaluechanged',onValue);await c.startNotifications()}
-     if(c.properties.read){const v=await c.readValue();onValue({target:{uuid:c.uuid,value:v}})}
+     if(c.properties?.notify||c.properties?.indicate){c.addEventListener('characteristicvaluechanged',onValue);await c.startNotifications()}
+     if(c.properties?.read){const v=await c.readValue();onValue({target:{uuid:c.uuid,value:v}})}
      if(c.uuid.startsWith('00002a37'))ring.hrChar=c;
-    }catch(e){log(c.uuid.slice(0,8)+' skipped: '+e.message)}
+    }catch(e){log(c.uuid.slice(0,8)+' skipped: '+why(e))}
    }
   }
   toast('Connected. '+ring.services.length+' services found.');render();if($('#sheet').classList.contains('on'))check();
- }catch(e){if(e.name!=='NotFoundError')toast('Could not connect: '+e.message);log('Error: '+e.message)}
+ }catch(e){
+  if(e?.name==='NotFoundError'){log('No ring picked');return}
+  log('Error while '+step+': '+why(e));toast('Could not connect while '+step+': '+why(e));if($('#sheet').classList.contains('on'))check();
+ }
 }
-const report=()=>`Device: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+const report=()=>`Version 2 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
 function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
  <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button></div>
  <h2>Report</h2><pre>${esc(report())}</pre><h2>Live log</h2><pre id="log">${esc(ring.log.join('\n'))}</pre>
