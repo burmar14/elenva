@@ -75,7 +75,7 @@ let cfg=store.get('cfg',{sample:true,units:'mi',goals:{steps:8000,dist:3.1,cal:3
 let reminders=store.get('rem',[]), workouts=store.get('work',[]), readings=store.get('readings',[]);
 const save=()=>{store.set('cfg',cfg);store.set('rem',reminders);store.set('work',workouts);store.set('readings',readings)};
 let tab='summary', range='Day';
-const ring={device:null,battery:null,hrChar:null,log:[],services:[]};
+const ring={on:false,device:null,battery:null,hrChar:null,log:[],services:[]};
 
 /* ---------- data: invented sample values, or only what was really read ---------- */
 const rnd=i=>{const x=Math.sin(i*91.7)*43758.5;return x-Math.floor(x)};
@@ -152,11 +152,16 @@ function ringStats(){
 const tile=k=>`<button class="card" data-a="detail" data-k="${k}"><div class="label"><span>${M[k].name}</span></div><div class="big">${fmt(latest(k))}<small>${M[k].unit}</small></div><div class="dim">${latest(k)==null?'No data yet':'Tap for trends'}</div></button>`;
 
 /* ---------- screens ---------- */
-const head=(title,sub)=>`<header><div><div class="sub">${sub}</div><h1>${title}</h1></div><button class="pill" data-a="connect">${ring.device?.gatt.connected?'● '+(ring.battery!=null?ring.battery+'%':'Connected'):'Connect ring'}</button></header>
+const head=(title,sub)=>`<header><div><div class="sub">${sub}</div><h1>${title}</h1></div><button class="pill" data-a="connect">${ring.on?'● '+(ring.battery!=null?ring.battery+'%':'Connected'):'Connect ring'}</button></header>
 ${cfg.sample?'<div class="banner"><span><b>Sample data.</b> These numbers are made up to show the design.</span><button data-a="sample">Hide</button></div>':''}`;
+function battery(){
+ const b=ring.battery??cfg.batt?.v;
+ const note=ring.battery!=null?'Live from your ring':b!=null?'Last read '+new Date(cfg.batt.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):ring.on?'Connected, but the ring hasn’t shared its battery level yet.':'Connect your ring to check.';
+ return `<div class="card"><div class="label"><span>Ring battery</span></div><div class="big">${b??'--'}<small>%</small></div><div class="bar"><b style="width:${b||0}%"></b></div><div class="dim" style="margin-top:8px">${note}</div></div>`;
+}
 const date=()=>new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}).toUpperCase();
 const screens={
- summary(){const s=today().score;return head('Summary',date())+
+ summary(){const s=today().score;return head('Summary',date())+battery()+
   `<button class="card" data-a="tab" data-k="fitness"><div class="label"><span>Activity</span><span>›</span></div><div class="rings" style="margin-top:10px">${rings(140)}${ringStats()}</div></button>
   <div class="card"><div class="label"><span>Recovery</span><span>${s==null?'No record':'Good'}</span></div><div class="big">${fmt(s)}<small>/100</small></div><div class="bar"><b style="width:${s||0}%"></b></div>
   <p class="dim" style="margin-top:8px">${s==null?'Wear your ring while you sleep to see recovery.':'You slept well. A normal training day should feel fine.'}</p></div>
@@ -184,7 +189,7 @@ const screens={
   <div class="card fields"><input id="rText" placeholder="Drink water, stand up, wind down…" maxlength="60"><input id="rTime" type="time" value="21:00" aria-label="Time"><button class="btn" data-a="addrem">Add reminder</button></div>
   <p class="dim" style="margin:0 4px">These only alert while Elenva is open on your screen. For calls, messages and ring alarms, keep using the old app for now.</p>`},
  me(){return head('Me','SETTINGS')+
-  `<div class="card"><div class="label"><span>My ring</span><span>${ring.device?.gatt.connected?'Connected':'Not connected'}</span></div><div class="big" style="font-size:24px">${esc(ring.device?.name||'ELENVA-G1')}</div>
+  `<div class="card"><div class="label"><span>My ring</span><span>${ring.on?'Connected':'Not connected'}</span></div><div class="big" style="font-size:24px">${esc(ring.device?.name||'ELENVA-G1')}</div>
   <div class="dim">Battery: ${ring.battery!=null?ring.battery+'%':'--'}</div><div class="fields" style="margin-top:12px"><button class="btn" data-a="connect">Connect ring</button><button class="btn ghost" data-a="check">Ring check</button></div></div>
   <div class="card"><label class="row"><span>Show sample data</span><input type="checkbox" class="switch" id="sampleBox" ${cfg.sample?'checked':''}></label>
   <label class="row"><span>Distance</span><select id="unitBox" style="width:auto"><option value="mi" ${cfg.units==='mi'?'selected':''}>Miles</option><option value="km" ${cfg.units==='km'?'selected':''}>Kilometers</option></select></label>
@@ -233,7 +238,7 @@ const log=m=>{ring.log.push(new Date().toLocaleTimeString()+' '+m);if(ring.log.l
 function record(k,v){readings.push({k,v,t:Date.now()});if(readings.length>5000)readings.shift();save()}
 function onValue(e){
  const c=e.target,v=c.value;log(c.uuid.slice(0,8)+' → '+hex(v));
- if(c.uuid.startsWith('00002a19')){ring.battery=v.getUint8(0);refresh()}
+ if(c.uuid.startsWith('00002a19')){ring.battery=v.getUint8(0);cfg.batt={v:ring.battery,t:Date.now()};save();refresh()}
  if(c.uuid.startsWith('00002a37')){const bpm=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);if(bpm){record('hr',bpm);refresh()}}
 }
 const refresh=()=>{if(!$('#sheet').classList.contains('on')&&tab!=='reminders')render()};
@@ -244,6 +249,7 @@ async function findServices(server,wanted){
 }
 async function connect(all){
  if(!navigator.bluetooth){toast('This browser has no Bluetooth. On iPhone, open this page in Bluefy.');return}
+ if(ring.on&&all!==true){toast('Already connected to '+(ring.device.name||'your ring')+'.');return}
  let step='choosing the ring';
  try{
   const extra=store.get('uuid',''), wanted=extra?[...SERVICES,extra]:SERVICES;
@@ -254,9 +260,9 @@ async function connect(all){
   else try{d=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'ELENVA'}],optionalServices:wanted})}
   catch(e){if(e?.name==='NotFoundError')throw e;log('Name filter failed: '+why(e));d=await navigator.bluetooth.requestDevice(everything)}
   if(!d?.gatt)throw new Error('no ring was returned');
-  step='connecting';toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.services=[];ring.hrChar=null;ring.battery=null;
+  step='connecting';toast('Connecting…');const server=await d.gatt.connect();ring.device=d;ring.on=true;ring.services=[];ring.hrChar=null;ring.battery=null;
   cfg.sample=false;save();log('Connected to '+(d.name||'unnamed device'));
-  d.addEventListener?.('gattserverdisconnected',()=>{log('Disconnected');ring.battery=null;refresh()},{once:true});
+  d.addEventListener?.('gattserverdisconnected',()=>{log('Disconnected');ring.on=false;ring.battery=null;refresh()},{once:true});
   step='reading the ring';
   for(const s of await findServices(server,wanted)){
    const info={uuid:s.uuid,chars:[]};ring.services.push(info);
@@ -277,8 +283,9 @@ async function connect(all){
   log('Error while '+step+': '+why(e));toast('Could not connect while '+step+': '+why(e));if($('#sheet').classList.contains('on'))check();
  }
 }
-const report=()=>`Version 3 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
+const report=()=>`Version 4 · ${navigator.userAgent}\nDevice: ${ring.device?.name||'not connected'}\n`+ring.services.map(s=>'Service '+s.uuid+'\n  '+s.chars.join('\n  ')).join('\n')+'\n\nLog:\n'+ring.log.join('\n');
 function check(){sheet('Ring check',`<div class="card dim">1. Fully close the old ring app.<br>2. Tap Connect and pick ELENVA-G1.<br>3. Tap Copy report and paste it into your chat with Claude.<br><br>This only listens and reads. It changes nothing on your ring.</div>
+ <div class="card"><b>${ring.on?'● Connected to '+esc(ring.device.name||'your ring'):'Not connected'}</b></div>
  <div class="fields"><button class="btn" data-a="connect">Connect</button><button class="btn ghost" data-a="copy">Copy report</button><button class="btn ghost" data-a="showall">Ring not listed? Show all devices</button></div>
  <h2>Report</h2><pre>${esc(report())}</pre><h2>Live log</h2><pre id="log">${esc(ring.log.join('\n'))}</pre>
  <div class="card fields" style="margin-top:12px"><div class="dim">Advanced: add a service ID (from nRF Connect), then connect again.</div><input id="uuidBox" placeholder="0000xxxx-0000-1000-8000-00805f9b34fb" value="${esc(store.get('uuid',''))}" autocapitalize="off"></div>`)}
@@ -294,7 +301,7 @@ const actions={
  close:closeSheet,connect,check,showall:()=>connect(true),
  copy:()=>copy(report()),
  export:()=>copy(JSON.stringify({cfg,reminders,workouts,readings},null,1)),
- measure:()=>toast(ring.hrChar&&ring.device.gatt.connected?'Listening. Heart rate appears as the ring sends it.':'Measuring isn’t set up for your ring yet. Run Ring check in the Me tab.'),
+ measure:()=>toast(ring.hrChar&&ring.on?'Listening. Heart rate appears as the ring sends it.':'Measuring isn’t set up for your ring yet. Run Ring check in the Me tab.'),
  breathe:()=>sheet('Breathe','<div class="breathe"></div><p class="dim" style="text-align:center">Breathe in as it grows, out as it shrinks.</p>'),
  workout,
  goals:()=>sheet('Daily goals',`<div class="card fields">${[['steps','Steps'],['dist','Distance ('+cfg.units+')'],['cal','Calories']].map(([k,n])=>`<label>${n}<input type="number" inputmode="decimal" min="0" data-goal="${k}" value="${cfg.goals[k]}"></label>`).join('')}</div><button class="btn" data-a="close">Save</button>`),
